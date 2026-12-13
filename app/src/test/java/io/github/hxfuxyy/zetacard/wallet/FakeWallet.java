@@ -30,6 +30,39 @@ final class FakeWallet {
         }
     }
 
+    abstract static class RemoteImage extends ImageModel {
+    }
+
+    static final class NestedUrlModel extends RemoteImage {
+        final Object options;
+        final String description;
+        final String url;
+        final Object extra;
+
+        NestedUrlModel(String description, String url, Object options) {
+            this.options = options;
+            this.description = description;
+            this.url = url;
+            this.extra = null;
+        }
+    }
+
+    static final class ThemedUrlModel extends RemoteImage {
+        final String url;
+        final Object options;
+        final String themed;
+        final boolean dark;
+        final Object extra;
+
+        ThemedUrlModel(String url, Object options) {
+            this.url = url;
+            this.options = options;
+            this.themed = null;
+            this.dark = false;
+            this.extra = null;
+        }
+    }
+
     static final class CardState {
         final ImageModel art;
         final boolean selected;

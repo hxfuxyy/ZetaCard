@@ -23,7 +23,7 @@ public final class RootBridge {
     public static final String WALLET_PACKAGE = "com.google.android.apps.walletnfcrel";
     private static final java.util.regex.Pattern SAFE_COMPONENT = java.util.regex.Pattern.compile("[A-Za-z0-9._$]+/[A-Za-z0-9._$]+");
     private static final long SCAN_POLL_MS = 350L;
-    private static final long SCAN_SETTLE_MS = 700L;
+    private static final long SCAN_SETTLE_MS = 1500L;
     private static final java.util.regex.Pattern SAFE_PATH = java.util.regex.Pattern.compile("/[A-Za-z0-9._/-]+");
     private static final int NETWORK_TIMEOUT_MS = 8000;
     private static final java.util.Set<String> missingStock = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -32,7 +32,11 @@ public final class RootBridge {
 
     private RootBridge() { }
 
-    public static synchronized int importCards(Context context) {
+    public static int importCards(Context context) {
+        return importCards(context, 0L);
+    }
+
+    public static synchronized int importCards(Context context, long presentSince) {
         if (!RootShell.isAvailable()) {
             if (!loggedNoRoot) DiagnosticsLog.warning(context, "Root unavailable: grant ZetaCard root in your root manager");
             loggedNoRoot = true;
@@ -52,7 +56,20 @@ public final class RootBridge {
         }
         List<CardRegistry.Entry> entries = CardRegistry.parse(registry);
         int added = ArtStore.addCards(context, entries);
-        for (CardRegistry.Entry entry : entries) ensureStock(context, files, entry.id, entry.stockUrl);
+        ArtStore.unhide(context, CardRegistry.seenSince(entries, ArtStore.presenceCheckedAt(context) + 1));
+        if (presentSince > 0) {
+            java.util.Set<String> present = CardRegistry.seenSince(entries, presentSince);
+            if (present.isEmpty()) {
+                DiagnosticsLog.warning(context, "Wallet scan listed no cards; keeping the current card list");
+            } else {
+                int hidden = ArtStore.keepOnly(context, present, presentSince);
+                DiagnosticsLog.info(context, "Wallet shows " + present.size() + " card(s)" +
+                        (hidden > 0 ? "; hid " + hidden + " removed card(s)" : ""));
+            }
+        }
+        for (CardRegistry.Entry entry : entries) {
+            if (!ArtStore.isHidden(context, entry.id)) ensureStock(context, files, entry.id, entry.stockUrl);
+        }
         if (added > 0) DiagnosticsLog.info(context, "Imported " + added + " card(s) from Wallet via root");
         return added;
     }

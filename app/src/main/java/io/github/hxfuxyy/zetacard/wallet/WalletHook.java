@@ -76,6 +76,7 @@ public final class WalletHook extends XposedModule {
         thread.setDaemon(true);
         return thread;
     });
+    private final long sessionStart = System.currentTimeMillis();
     private String pendingRegistry;
     private volatile long lastHeartbeat;
     private volatile WalletEventLog eventLog;
@@ -384,7 +385,7 @@ public final class WalletHook extends XposedModule {
                                     event("Card state artwork model: " + (art == null ? "none" : art.getClass().getName()));
                                 }
                                 if (layout.urlModel.isInstance(art)) {
-                                    discoverComposeCard(context, (String) layout.url.get(art));
+                                    discoverComposeCard(context, layout.source(art));
                                     break;
                                 }
                             }
@@ -412,7 +413,7 @@ public final class WalletHook extends XposedModule {
                             }
                             for (ComposeLayoutFinder.Layout layout : layouts) {
                                 if (!layout.urlModel.isInstance(art)) continue;
-                                String source = (String) layout.url.get(art);
+                                String source = layout.source(art);
                                 if (source == null || !composeCardUrls.contains(source)) break;
                                 String id = CardIds.fromSource(source);
                                 Bitmap bitmap = loadArt(id);
@@ -556,10 +557,12 @@ public final class WalletHook extends XposedModule {
     }
 
     private void recordCard(Context context, String id, String label, String stockUrl) {
-        CardRegistry.Entry entry = new CardRegistry.Entry(id, CardLabels.stripControl(label), CardLabels.stripControl(stockUrl));
+        CardRegistry.Entry entry = new CardRegistry.Entry(id, CardLabels.stripControl(label),
+                CardLabels.stripControl(stockUrl), sessionStart);
         synchronized (discovered) {
             CardRegistry.Entry previous = discovered.get(id);
-            if (previous != null && previous.label.equals(entry.label) && previous.stockUrl.equals(entry.stockUrl)) return;
+            if (previous != null && previous.label.equals(entry.label) && previous.stockUrl.equals(entry.stockUrl) &&
+                    previous.lastSeen == entry.lastSeen) return;
             discovered.put(id, entry);
             boolean scheduled = pendingRegistry != null;
             pendingRegistry = CardRegistry.format(discovered.values());
@@ -573,6 +576,13 @@ public final class WalletHook extends XposedModule {
             }
             if (content != null) writeRegistry(context, content);
         });
+    }
+
+    private String knownStockUrl(String id) {
+        synchronized (discovered) {
+            CardRegistry.Entry previous = discovered.get(id);
+            return previous == null ? null : previous.stockUrl;
+        }
     }
 
     private void writeRegistry(Context context, String content) {
@@ -620,7 +630,7 @@ public final class WalletHook extends XposedModule {
         if (loggedOnce.add("legacy:" + id)) Log.i(TAG, "Legacy card discovered: " + CardIds.shortId(id));
         Drawable card = (Drawable) args[0];
         cardIds.put(card, id);
-        recordCard(context, id, label, null);
+        recordCard(context, id, label, knownStockUrl(id));
         Bitmap bitmap = loadArt(id);
         if (bitmap == null) {
             replacements.remove(card);

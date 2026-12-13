@@ -19,7 +19,7 @@ data class BackupResult(val cards: Int, val designs: Int, val applied: Boolean =
 object DesignBackup {
     @Synchronized
     fun export(context: Context, uri: Uri): BackupResult {
-        val ids = ArtStore.ids(context)
+        val ids = ArtStore.allIds(context)
         val cards = ids.map { BackupCard(it, ArtStore.name(context, it), ArtStore.isCaptionEnabled(context, it)) }
         var designs = 0
         val output = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("Could not open the selected file")

@@ -29,7 +29,7 @@ class CardRegistryTest {
         assertEquals(1, parsed.size)
         assertEquals(first, parsed[0].id)
         assertEquals(1, text.count { it == '\n' })
-        assertEquals(2, text.count { it == '\t' })
+        assertEquals(3, text.count { it == '\t' })
     }
 
     @Test
@@ -39,6 +39,27 @@ class CardRegistryTest {
         assertEquals(1, parsed.size)
         assertEquals(CardLabels.DEFAULT, parsed[0].label)
         assertEquals("", parsed[0].stockUrl)
+    }
+
+    @Test
+    fun lastSeenRoundTripsAndOldRowsDefaultToUnknown() {
+        val text = CardRegistry.format(listOf(CardRegistry.Entry(first, "Card", "", 1_700_000_000_000L))) +
+            "$second\tOld\thttps://lh3.googleusercontent.com/two\n"
+        val parsed = CardRegistry.parse(text)
+        assertEquals(1_700_000_000_000L, parsed[0].lastSeen)
+        assertEquals(0L, parsed[1].lastSeen)
+        assertEquals(0L, CardRegistry.parse("$first\tCard\t\tgarbage\n")[0].lastSeen)
+    }
+
+    @Test
+    fun seenSinceKeepsOnlyCardsFromTheScan() {
+        val entries = listOf(
+            CardRegistry.Entry(first, "Current", "", 2_000L),
+            CardRegistry.Entry(second, "Removed", "", 1_000L),
+        )
+        assertEquals(setOf(first), CardRegistry.seenSince(entries, 1_500L))
+        assertEquals(setOf(first, second), CardRegistry.seenSince(entries, 1L))
+        assertTrue(CardRegistry.seenSince(listOf(CardRegistry.Entry(first, "Never", "")), 0L).isEmpty())
     }
 
     @Test

@@ -4,6 +4,18 @@ All notable changes to ZetaCard are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [1.7]
+
+### Fixed
+
+- Designs are applied again after the Google Wallet updates of December 2026 (Wallet 26.48 and newer). Wallet now wraps the card artwork address in an extra model layer, so the card scan found no supported layout and only cached images were ever replaced. The scan now follows that layer, reads the artwork address from whichever field holds it and hooks every artwork variant of the card. The fix takes effect the first time Wallet starts after updating ZetaCard.
+
+### Changed
+
+- The card list shows only the cards that are in Google Wallet right now. Pull to refresh (and one automatic check after this update) briefly opens Wallet, and cards it no longer shows are hidden. Their designs, names and captions are kept, so a card that comes back appears with its design. Backups still include every design.
+- Pull to refresh always rescans Wallet, so removed cards disappear and new ones appear in a single step.
+- View logs shows how many known cards are no longer in Wallet and marks each of them.
+
 ## [1.6]
 
 ### Added

@@ -123,14 +123,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 mutableState.update { it.copy(legacy = migration.toNotice()) }
                 var added = repository.importFromWallet(retryPreviews = userInitiated)
                 reloadCards()
-                val autoScan = !userInitiated && !autoScanned && mutableState.value.cards.isEmpty() && repository.autoScanAllowed()
-                if ((autoScan || (userInitiated && added == 0)) && repository.canScanWallet()) {
+                val needsList = mutableState.value.cards.isEmpty() || !repository.presenceChecked
+                val autoScan = !userInitiated && !autoScanned && needsList && repository.autoScanAllowed()
+                if ((autoScan || userInitiated) && repository.canScanWallet()) {
                     autoScanned = true
                     if (autoScan) repository.markAutoScan()
                     mutableState.update { it.copy(scanning = true) }
                     try {
-                        repository.scanWallet()
-                        added += repository.importFromWallet(retryPreviews = true)
+                        val scanStarted = repository.scanWallet()
+                        added += repository.importFromWallet(retryPreviews = true, presentSince = scanStarted)
                         reloadCards()
                     } finally {
                         mutableState.update { it.copy(scanning = false) }

@@ -135,4 +135,35 @@ class ComposeLayoutFinderTest {
         }
         return result
     }
+
+    @Test
+    fun findsUrlModelsBehindAnExtraImageLayer() {
+        val classes = walletClasses.filter { it != FakeWallet.UrlModel::class.java } + listOf(
+            FakeWallet.RemoteImage::class.java,
+            FakeWallet.NestedUrlModel::class.java,
+            FakeWallet.ThemedUrlModel::class.java,
+        )
+        val result = finder.find(classes, 0)
+        assertEquals(ComposeLayoutFinder.Status.FOUND, result.status)
+        assertEquals(
+            setOf(FakeWallet.NestedUrlModel::class.java, FakeWallet.ThemedUrlModel::class.java),
+            result.layouts.map { it.urlModel }.toSet(),
+        )
+        assertEquals(FakeWallet.ImageModel::class.java, result.layout!!.imageModel())
+        assertEquals(result.layouts.size, finder.restoreAll(javaClass.classLoader, result.encode()).size)
+    }
+
+    @Test
+    fun artworkAddressIsReadFromWhicheverFieldHoldsIt() {
+        val classes = walletClasses.filter { it != FakeWallet.UrlModel::class.java } + listOf(
+            FakeWallet.RemoteImage::class.java,
+            FakeWallet.NestedUrlModel::class.java,
+        )
+        val layout = finder.find(classes, 0).layout!!
+        val art = FakeWallet.NestedUrlModel("Card art", "https://lh3.googleusercontent.com/card", null)
+        assertEquals("description", layout.url.name)
+        assertEquals("https://lh3.googleusercontent.com/card", layout.source(art))
+        assertNull(layout.source(FakeWallet.NestedUrlModel("Card art", "content://local", null)))
+        assertNull(layout.source(FakeWallet.BitmapModel(FakeWallet.Pixels())))
+    }
 }

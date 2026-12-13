@@ -21,6 +21,8 @@ public final class ArtStore {
     private static final String KEY_WELCOMED = "welcomed";
     private static final String KEY_LEGACY_MIGRATED = "legacy_migrated";
     private static final String KEY_LAST_AUTO_SCAN = "last_auto_scan";
+    private static final String KEY_HIDDEN = "hidden";
+    private static final String KEY_PRESENCE_AT = "presence_at";
     private static final String NAME_PREFIX = "name.";
     private static final String SYNCED_PREFIX = "synced.";
     private static final String CAPTION_PREFIX = "caption.";
@@ -49,12 +51,45 @@ public final class ArtStore {
     }
 
     public static List<String> ids(Context context) {
+        Set<String> hidden = prefs(context).getStringSet(KEY_HIDDEN, Collections.emptySet());
+        List<String> result = new ArrayList<>();
+        for (String id : allIds(context)) if (!hidden.contains(id)) result.add(id);
+        return result;
+    }
+
+    public static List<String> allIds(Context context) {
         List<String> result = new ArrayList<>();
         for (String id : prefs(context).getStringSet(KEY_IDS, Collections.emptySet())) {
             if (CardIds.isValid(id)) result.add(id);
         }
         Collections.sort(result);
         return result;
+    }
+
+    public static boolean isHidden(Context context, String id) {
+        return prefs(context).getStringSet(KEY_HIDDEN, Collections.emptySet()).contains(id);
+    }
+
+    public static long presenceCheckedAt(Context context) {
+        return prefs(context).getLong(KEY_PRESENCE_AT, 0L);
+    }
+
+    public static synchronized int keepOnly(Context context, Set<String> present, long checkedAt) {
+        if (present.isEmpty()) return 0;
+        SharedPreferences preferences = prefs(context);
+        Set<String> before = preferences.getStringSet(KEY_HIDDEN, Collections.emptySet());
+        Set<String> hidden = new HashSet<>();
+        for (String id : allIds(context)) if (!present.contains(id)) hidden.add(id);
+        int newlyHidden = 0;
+        for (String id : hidden) if (!before.contains(id)) newlyHidden++;
+        preferences.edit().putStringSet(KEY_HIDDEN, hidden).putLong(KEY_PRESENCE_AT, checkedAt).apply();
+        return newlyHidden;
+    }
+
+    public static synchronized void unhide(Context context, Collection<String> seen) {
+        SharedPreferences preferences = prefs(context);
+        Set<String> hidden = new HashSet<>(preferences.getStringSet(KEY_HIDDEN, Collections.emptySet()));
+        if (hidden.removeAll(seen)) preferences.edit().putStringSet(KEY_HIDDEN, hidden).apply();
     }
 
     public static synchronized int addCards(Context context, Collection<CardRegistry.Entry> entries) {
