@@ -220,7 +220,8 @@ class ArtRepository(private val app: Application) {
                 }
                 val preview = if (ArtStore.stockFile(app, id).isFile) "preview ok" else "no preview"
                 val presence = if (ArtStore.isHidden(app, id)) "removed from Wallet, " else ""
-                appendLine("- ${CardIds.shortId(id)}: $presence$state, caption ${if (ArtStore.isCaptionEnabled(app, id)) "on" else "off"}, $preview")
+                val caption = if (ArtStore.isCaptionEnabled(app, id)) "on" else "off"
+                appendLine("- ${CardIds.shortId(id)}: $presence$state, caption $caption, $preview")
             }
             appendLine()
             appendLine("[Wallet hook cache]")
